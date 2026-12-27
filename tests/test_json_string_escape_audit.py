@@ -18,4 +18,11 @@ class EscapeTests(unittest.TestCase):
     def test_multiline_positions(self):
         self.assertEqual(audit('{\n"x":"\\t"\n}')["findings"][0]["line"], 2)
 
+    def test_cr_and_crlf_positions(self):
+        for separator in ("\r", "\r\n"):
+            with self.subTest(separator=repr(separator)):
+                result = audit("{" + separator + '"x":"\\t"' + separator + "}")
+                finding = result["findings"][0]
+                self.assertEqual((finding["line"], finding["column"]), (2, 5))
+
 if __name__ == "__main__": unittest.main()

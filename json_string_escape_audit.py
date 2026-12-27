@@ -1,6 +1,7 @@
 """Audit JSON string literals for escapes and decoded control code points."""
 from __future__ import annotations
 import argparse
+from bisect import bisect_right
 import json
 import re
 import sys
@@ -15,10 +16,13 @@ def audit(text: str) -> dict[str, object]:
     except json.JSONDecodeError as exc:
         return {"validJson": False, "error": {"message": exc.msg, "line": exc.lineno, "column": exc.colno}}
     findings = []
+    line_starts = [0]
+    line_starts.extend(match.end() for match in re.finditer(r"\r\n|\r|\n", text))
     for match in STRING.finditer(text):
         raw = match.group(0)
-        line = text.count("\n", 0, match.start()) + 1
-        column = match.start() - text.rfind("\n", 0, match.start())
+        line_index = bisect_right(line_starts, match.start()) - 1
+        line = line_index + 1
+        column = match.start() - line_starts[line_index] + 1
         decoded = json.loads(raw)
         escapes = [m.group(0) for m in ESCAPE.finditer(raw)]
         controls = [f"U+{ord(ch):04X}" for ch in decoded if ord(ch) < 0x20 or 0x7F <= ord(ch) < 0xA0]
